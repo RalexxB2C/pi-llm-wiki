@@ -4,7 +4,7 @@
 // for the SessionStart installer, on first use), then start the stdio server
 // in this process. Nothing may be written to stdout before the server owns it.
 import { pathToFileURL } from "node:url";
-import { ensureRuntime } from "./claude-bootstrap.mjs";
+import { runtimeStatus, startBackgroundInstall, waitForRuntime } from "./claude-bootstrap.mjs";
 
 // Resolve vaults against the project, not wherever Claude Code spawned us.
 const projectDir = process.env.CLAUDE_PROJECT_DIR?.trim();
@@ -16,9 +16,14 @@ if (projectDir && !projectDir.includes("${")) {
   }
 }
 
-let status;
+let status = runtimeStatus();
 try {
-  status = await ensureRuntime();
+  if (!status.ready) {
+    // Install out of process: if Claude Code's connect timeout kills this
+    // launcher, the install still completes and /mcp reconnect then works.
+    startBackgroundInstall();
+    status = await waitForRuntime();
+  }
 } catch (err) {
   process.stderr.write(
     `[llm-wiki] MCP runtime is not available: ${err?.message ?? err}. ` +

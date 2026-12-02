@@ -294,6 +294,46 @@ export async function ensureRuntime({
   }
 }
 
+/**
+ * Start the installer as a detached process so it survives its caller: Claude
+ * Code kills an MCP server that misses the 30-second connect timeout, and an
+ * install running inside it would die half-way.
+ */
+export function startBackgroundInstall(root = pluginRoot(), data = dataDir()) {
+  if (runtimeStatus(root, data).ready) return;
+  mkdirSync(data, { recursive: true });
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+    detached: true,
+    stdio: "ignore",
+    env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data },
+  });
+  child.unref();
+}
+
+/**
+ * Wait for a background install to make the runtime current. Throws when the
+ * installer is gone without producing it (see bootstrap.log) or on timeout.
+ */
+export async function waitForRuntime({
+  root = pluginRoot(),
+  data = dataDir(),
+  timeoutMs = 15 * 60 * 1000,
+  startGraceMs = 10_000,
+} = {}) {
+  const started = Date.now();
+  while (true) {
+    const status = runtimeStatus(root, data);
+    if (status.ready) return status;
+    const elapsed = Date.now() - started;
+    const installing = existsSync(join(data, ".lock"));
+    if (!installing && elapsed > startGraceMs) {
+      throw new Error(`the runtime install did not finish; see ${join(data, "bootstrap.log")}`);
+    }
+    if (elapsed > timeoutMs) throw new Error("Timed out waiting for the llm-wiki runtime install");
+    await sleep(POLL_MS);
+  }
+}
+
 async function main() {
   const root = pluginRoot();
   const data = dataDir();
@@ -301,14 +341,7 @@ async function main() {
     // Drain stdin so Claude Code's hook input pipe closes cleanly.
     process.stdin.resume();
     process.stdin.on("error", () => {});
-    if (runtimeStatus(root, data).ready) process.exit(0);
-    mkdirSync(data, { recursive: true });
-    const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
-      detached: true,
-      stdio: "ignore",
-      env: { ...process.env, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data },
-    });
-    child.unref();
+    startBackgroundInstall(root, data);
     process.exit(0);
   }
   try {
