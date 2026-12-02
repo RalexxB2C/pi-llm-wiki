@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -108,5 +108,47 @@ describe("Claude Code per-prompt recall", () => {
       JSON.stringify({ "llm-wiki": { autoRecall: false } }),
     );
     expect(await buildPromptRecall(vault, "fix the sitemap indexability rules")).toBe("");
+  });
+});
+
+describe("Claude Code MCP launcher while the runtime is missing", () => {
+  it("answers the handshake at once instead of hitting the connect timeout", async () => {
+    const data = join(rootDir, "tmp", `claude-mcp-${Date.now()}-${Math.random().toString(36)}`);
+    // An empty PATH makes the background npm install fail fast and offline.
+    const child = spawn(process.execPath, [join(rootDir, "scripts", "claude-mcp.mjs")], {
+      env: { ...process.env, PATH: "", CLAUDE_PLUGIN_DATA: data },
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+    const responses = new Map<number, Record<string, unknown>>();
+    let buffer = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      buffer += chunk;
+      for (let i = buffer.indexOf("\n"); i >= 0; i = buffer.indexOf("\n")) {
+        const message = JSON.parse(buffer.slice(0, i));
+        buffer = buffer.slice(i + 1);
+        responses.set(message.id, message);
+      }
+    });
+    const request = async (id: number, method: string, params: unknown = {}) => {
+      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+      for (let waited = 0; !responses.has(id) && waited < 5000; waited += 20) {
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      return responses.get(id) as { result: Record<string, unknown> };
+    };
+    try {
+      const init = await request(1, "initialize", { protocolVersion: "2025-06-18" });
+      expect(init.result).toMatchObject({
+        capabilities: { tools: { listChanged: true } },
+        serverInfo: { name: "llm-wiki" },
+      });
+      expect((await request(2, "tools/list")).result).toEqual({ tools: [] });
+      const call = await request(3, "tools/call", { name: "wiki_status", arguments: {} });
+      expect(call.result.isError).toBe(true);
+    } finally {
+      child.kill();
+      rmSync(data, { recursive: true, force: true });
+    }
   });
 });

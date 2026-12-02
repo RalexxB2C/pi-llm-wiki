@@ -99,12 +99,20 @@ Claude Code copies the repository without running an install or build step.
 `scripts/claude-bootstrap.mjs` therefore installs the dependencies (npm with
 `--legacy-peer-deps`, lifecycle scripts enabled so qmd's native module builds)
 and compiles the server into `${CLAUDE_PLUGIN_DATA}`. SessionStart starts it in
-the background; the MCP launcher waits for it under the same lock. It reruns
-only when the dependency set or the TypeScript sources change. The first run
-takes about 20 seconds plus download time; if the MCP server timed out in that
-first session, reconnect it with `/mcp`. Progress and errors are in
+the background. It reruns only when the dependency set or the TypeScript
+sources change. The first run takes about 20 seconds plus download time.
+
+While it runs, the MCP launcher answers Claude Code's handshake itself with an
+empty tool list, so the server never hits the 30-second connect timeout. When
+the runtime is ready, the launcher starts the real server, proxies to it and
+sends `notifications/tools/list_changed`; the 15 tools then appear in the same
+session with no reconnect. Progress and errors are in
 `${CLAUDE_PLUGIN_DATA}/bootstrap.log`. Until the runtime is compiled, recall
 stays silent.
+
+To pick up new commits without `/plugin update`, turn on auto-update for the
+`ralexx` marketplace once (`/plugin` → Marketplaces → ralexx), or set
+`"autoUpdate": true` on its `extraKnownMarketplaces` entry in settings.
 
 ### Local checkout installation
 
