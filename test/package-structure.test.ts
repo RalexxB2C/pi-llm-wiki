@@ -64,34 +64,62 @@ describe("package structure", () => {
     });
   });
 
-  it("keeps Claude plugin and marketplace metadata aligned with the package", () => {
-    const pkg = JSON.parse(readFile(join(rootDir, "package.json"))) as {
-      name: string;
-      version: string;
-      files: string[];
-    };
+  it("lays out the Claude Code plugin where Claude Code discovers it", () => {
+    const pkg = JSON.parse(readFile(join(rootDir, "package.json"))) as { files: string[] };
     const plugin = JSON.parse(readFile(join(rootDir, ".claude-plugin", "plugin.json")));
     const marketplace = JSON.parse(readFile(join(rootDir, ".claude-plugin", "marketplace.json")));
-    expect(plugin.version).toBe(pkg.version);
-    expect(plugin.mcpServers).toBe("./.mcp.json");
-    expect(plugin.hooks).toBe("./hooks/hooks.json");
+
+    // Claude Code resolves component paths from the plugin root and
+    // auto-discovers .mcp.json and hooks/hooks.json there; declaring the
+    // defaults again risks registering the hooks twice. No version: the
+    // commit SHA versions the plugin so every push is an update.
+    expect(plugin).not.toHaveProperty("version");
+    expect(plugin).not.toHaveProperty("mcpServers");
+    expect(plugin).not.toHaveProperty("hooks");
+    expect(existsSync(join(rootDir, ".claude-plugin", ".mcp.json"))).toBe(false);
+    expect(existsSync(join(rootDir, ".claude-plugin", "hooks"))).toBe(false);
+
+    const mcp = JSON.parse(readFile(join(rootDir, ".mcp.json")));
+    expect(mcp.mcpServers["llm-wiki"].args).toEqual([
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal Claude Code placeholder
+      "${CLAUDE_PLUGIN_ROOT}/scripts/claude-mcp.mjs",
+    ]);
+
+    const hooks = JSON.parse(readFile(join(rootDir, "hooks", "hooks.json"))).hooks;
+    const commands = (event: string) =>
+      hooks[event].flatMap((group: { hooks: Array<{ command: string }> }) =>
+        group.hooks.map((hook) => hook.command),
+      );
+    expect(commands("SessionStart").join("\n")).toContain('claude-bootstrap.mjs" --background');
+    expect(commands("SessionStart").join("\n")).toContain("claude-session-start.mjs");
+    expect(commands("UserPromptSubmit").join("\n")).toContain("claude-recall.mjs");
+    expect(hooks.PreToolUse[0].matcher).toBe("Edit|Write|NotebookEdit");
+
+    for (const event of Object.keys(hooks)) {
+      for (const command of commands(event)) {
+        const script = /\$\{CLAUDE_PLUGIN_ROOT\}\/([^"]+)"/.exec(command)?.[1];
+        expect(script, command).toBeDefined();
+        expect(existsSync(join(rootDir, script!)), script).toBe(true);
+        expect(pkg.files).toContain(script);
+      }
+    }
     for (const path of [
       ".claude-plugin",
+      ".mcp.json",
+      "hooks",
       "hosts",
-      "scripts/claude-session-start.mjs",
-      "scripts/guard-llm-wiki-edit.mjs",
+      "scripts/claude-mcp.mjs",
     ]) {
       expect(pkg.files).toContain(path);
     }
-    expect(marketplace.plugins).toContainEqual({
-      name: "llm-wiki",
-      displayName: "LLM Wiki",
-      description:
-        "A self-maintaining, Obsidian-compatible LLM wiki with MCP tools and Claude guardrails.",
-      source: { source: "npm", package: pkg.name },
-      category: "productivity",
-      keywords: ["wiki", "memory", "mcp", "knowledge-base"],
-    });
+
+    expect(marketplace.name).toBe("ralexx");
+    expect(marketplace.plugins).toContainEqual(
+      expect.objectContaining({
+        name: "llm-wiki",
+        source: { source: "github", repo: "RalexxB2C/pi-llm-wiki" },
+      }),
+    );
   });
 
   // oh-my-pi reads `package.json#omp` first and only falls back to `#pi`

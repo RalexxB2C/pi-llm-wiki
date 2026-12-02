@@ -70,28 +70,48 @@ intentionally native-only.
 ### Marketplace installation
 
 ```text
-/plugin marketplace add https://github.com/zosmaai/pi-llm-wiki
-/plugin install llm-wiki@zosmaai
+/plugin marketplace add RalexxB2C/pi-llm-wiki
+/plugin install llm-wiki@ralexx
 /reload-plugins
 ```
 
+The plugin is installed from GitHub. It has no `version` field, so every
+commit is a new version and `/plugin update` picks it up.
+
 The plugin includes:
 
-- the packaged MCP server;
-- a PreToolUse guard that blocks direct edits to `.llm-wiki/raw/**` and
-  `.llm-wiki/meta/**`;
+- the MCP server (15 tools), started by `scripts/claude-mcp.mjs`;
+- automatic recall on every prompt (`UserPromptSubmit`), the same search pi
+  runs in `before_agent_start`: top 3 pages from the active vault with a
+  minimum score of 5, links only for large vaults. It follows
+  `llm-wiki.autoRecall` and `llm-wiki.ambientPersonalVault`;
+- a PreToolUse guard that denies `Edit`, `Write` and `NotebookEdit` on
+  `.llm-wiki/raw/**` and `.llm-wiki/meta/**`;
 - a project-vault-only SessionStart notice with page and pending-source counts.
 
 The notice never falls back to the personal vault. Disable it with
 `llm-wiki.notices: false` in `.pi/settings.json` or `.omp/settings.json`, or
 with `LLM_WIKI_NOTICES=0`.
 
+#### Runtime install
+
+Claude Code copies the repository without running an install or build step.
+`scripts/claude-bootstrap.mjs` therefore installs the dependencies (npm with
+`--legacy-peer-deps`, lifecycle scripts enabled so qmd's native module builds)
+and compiles the server into `${CLAUDE_PLUGIN_DATA}`. SessionStart starts it in
+the background; the MCP launcher waits for it under the same lock. It reruns
+only when the dependency set or the TypeScript sources change. The first run
+takes about 20 seconds plus download time; if the MCP server timed out in that
+first session, reconnect it with `/mcp`. Progress and errors are in
+`${CLAUDE_PLUGIN_DATA}/bootstrap.log`. Until the runtime is compiled, recall
+stays silent.
+
 ### Local checkout installation
 
 For development from this repository:
 
 ```text
-claude plugin install .
+claude --plugin-dir .
 ```
 
 ## OpenAI Codex CLI

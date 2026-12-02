@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "llm-wiki": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/claude-mcp.mjs"],
+      "env": {
+        "LLM_WIKI_PLUGIN_DATA": "${CLAUDE_PLUGIN_DATA}"
+      }
+    }
+  }
+}

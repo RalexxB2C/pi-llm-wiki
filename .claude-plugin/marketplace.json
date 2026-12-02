@@ -1,15 +1,15 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
-  "name": "zosmaai",
+  "name": "ralexx",
   "version": "1.0.0",
-  "description": "Zosma AI plugins for knowledge work and durable project memory.",
-  "owner": { "name": "Zosma AI", "url": "https://github.com/zosmaai" },
+  "description": "Personal Claude Code build of the Zosma AI LLM Wiki plugin.",
+  "owner": { "name": "RalexxB2C", "url": "https://github.com/RalexxB2C" },
   "plugins": [
     {
       "name": "llm-wiki",
       "displayName": "LLM Wiki",
-      "description": "A self-maintaining, Obsidian-compatible LLM wiki with MCP tools and Claude guardrails.",
-      "source": { "source": "npm", "package": "@zosmaai/pi-llm-wiki" },
+      "description": "A self-maintaining, Obsidian-compatible LLM wiki with MCP tools, automatic recall, and Claude guardrails.",
+      "source": { "source": "github", "repo": "RalexxB2C/pi-llm-wiki" },
       "category": "productivity",
       "keywords": ["wiki", "memory", "mcp", "knowledge-base"]
     }
