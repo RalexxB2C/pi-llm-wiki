@@ -2,8 +2,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bootstrapVault } from "../extensions/llm-wiki/lib/bootstrap.js";
+import {
+  type Embedder,
+  embeddingStorePath,
+  normalizeVector,
+} from "../extensions/llm-wiki/lib/embeddings.js";
 import { rebuildMetadata } from "../extensions/llm-wiki/lib/metadata.js";
-import { searchWikiLayered } from "../extensions/llm-wiki/lib/recall.js";
+import { __clearQueryEmbeddingCache, searchWikiHybrid } from "../extensions/llm-wiki/lib/recall.js";
 import { saveInsight } from "../extensions/llm-wiki/lib/retro.js";
 import { captureText } from "../extensions/llm-wiki/lib/source-packet.js";
 import {
@@ -36,6 +41,26 @@ import {
 } from "../mcp/operations.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Write a hand-built embeddings.json sidecar keyed by page id. */
+function writeSidecar(
+  paths: ReturnType<typeof getVaultPaths>,
+  vectors: Record<string, number[]>,
+  model = "mock-embed",
+): void {
+  const entries: Record<string, unknown> = {};
+  for (const [id, raw] of Object.entries(vectors)) {
+    const vector = normalizeVector(raw);
+    entries[id] = { hash: "h", model, dim: vector.length, vector, updated: "t" };
+  }
+  writeFileSync(embeddingStorePath(paths), JSON.stringify({ version: "1.0", entries }), "utf-8");
+}
+
+/** Mock embedder returning a fixed raw vector. */
+function makeFixedEmbedder(raw: number[], model = "mock-embed") {
+  const embedder: Embedder = { model, embed: async (texts) => texts.map(() => [...raw]) };
+  return { embedder };
+}
 
 describe("MCP parity with shared services", () => {
   let tmpDir: string;
@@ -109,21 +134,47 @@ describe("MCP parity with shared services", () => {
     expect(mcpStatus.qmd).toEqual(piStatus.qmd);
   });
 
-  it("recall parity: MCP matches shared searchWikiLayered with vault diagnostics", async () => {
+  it("recall parity: MCP matches pi's hybrid recall with vault diagnostics", async () => {
+    __clearQueryEmbeddingCache();
+    // Sandbox the personal vault so results never depend on the developer's ~/.llm-wiki.
+    const previousWikiHome = process.env.WIKI_HOME;
+    process.env.WIKI_HOME = join(tmpDir, "home");
+    mkdirSync(process.env.WIKI_HOME, { recursive: true });
     mkdirSync(join(paths.wiki, "concepts"), { recursive: true });
     writeFileSync(
       join(paths.wiki, "concepts", "nested.md"),
       "---\ntype: concept\ntitle: Nested Concept\ndescription: A nested concept\n---\n\n# Nested Concept\n\nContent here.",
     );
-    rebuildMetadata(paths);
-
-    const piRecall = searchWikiLayered(paths, "nested", 5);
-    const mcpRecall = await recallOperation(paths, "nested", 5);
-
-    expect(mcpRecall.results).toEqual(piRecall);
-    expect(mcpRecall.diagnostics.map((d) => d.code)).toEqual(
-      inspectVaultFormat(paths).diagnostics.map((d) => d.code),
+    // Lexically unrelated page: only its stored vector relates it to the query.
+    writeFileSync(
+      join(paths.wiki, "concepts", "oil-change.md"),
+      "---\ntype: concept\ntitle: Automobile Maintenance\n---\n\n# Automobile Maintenance\n\nDraining the sump and replacing the filter.",
     );
+    rebuildMetadata(paths);
+    writeSidecar(paths, {
+      "concepts/nested": [1, 0, 0, 0],
+      "concepts/oil-change": [0, 1, 0, 0],
+    });
+
+    const query = "fixing broken vehicles";
+    const { embedder } = makeFixedEmbedder([1, 0, 0, 0]);
+
+    try {
+      // pi's wiki_recall arguments: layered, minScore 0, personal included.
+      const piRecall = await searchWikiHybrid(paths, query, 5, 0, true, { embedder });
+      const mcpRecall = await recallOperation(paths, query, 5, { embedder });
+
+      expect(mcpRecall.results).toEqual(piRecall);
+      // The lexically non-matching page is found on semantics alone.
+      expect(piRecall[0]?.id).toBe("concepts/nested");
+      expect(mcpRecall.results[0]?.id).toBe("concepts/nested");
+      expect(mcpRecall.diagnostics.map((d) => d.code)).toEqual(
+        inspectVaultFormat(paths).diagnostics.map((d) => d.code),
+      );
+    } finally {
+      if (previousWikiHome === undefined) delete process.env.WIKI_HOME;
+      else process.env.WIKI_HOME = previousWikiHome;
+    }
   });
 
   it("recall uses layered search: MCP returns personal vault results when project vault has no matches", async () => {

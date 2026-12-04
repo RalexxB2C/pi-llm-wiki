@@ -38,13 +38,14 @@ import {
 } from "../extensions/llm-wiki/lib/metadata.js";
 import { saveObservation } from "../extensions/llm-wiki/lib/observation.js";
 import { reindexQmdVault } from "../extensions/llm-wiki/lib/qmd-indexing.js";
-import { type RecallResult, searchWikiLayered } from "../extensions/llm-wiki/lib/recall.js";
+import { type RecallResult, searchWikiHybrid } from "../extensions/llm-wiki/lib/recall.js";
 import { saveInsight } from "../extensions/llm-wiki/lib/retro.js";
 import { captureFile, captureText, captureUrl } from "../extensions/llm-wiki/lib/source-packet.js";
 import {
   loadTaskConfig,
   parseModelRef,
   resolveWikilinkValidation,
+  type TaskConfig,
 } from "../extensions/llm-wiki/lib/task-config.js";
 import { buildPageBody, RESERVED_FRONTMATTER } from "../extensions/llm-wiki/lib/tools.js";
 import { fmtDate, readJson, slugify, type VaultPaths } from "../extensions/llm-wiki/lib/utils.js";
@@ -122,23 +123,31 @@ export async function bootstrapOperation(
 }
 
 /**
- * Shared recall operation: layered search plus vault diagnostics.
+ * Shared recall operation: layered hybrid search plus vault diagnostics.
  *
  * Layering is the shared contract, not an extension-only feature: MCP clients
  * get the same personal + project merge the Pi `wiki_recall` tool does.
- * `searchWikiLayered` appends personal-vault hits, deduplicates by page ID and
+ * `searchWikiHybrid` appends personal-vault hits, deduplicates by page ID and
  * tags personal results with `vaultLabel`. It is a no-op when no personal vault
  * exists, or when the resolved vault IS the personal vault.
+ *
+ * Ranking is hybrid too (issue #2): lexical scoring blended with precomputed
+ * embeddings, called with exactly pi's `wiki_recall` arguments (minScore 0,
+ * personal included). With no stored embeddings, no embedder, or a failing
+ * embedder it degrades to pure lexical — same results as before.
+ * `opts.embedder` is the test seam; `opts.config` carries `semanticWeight` and
+ * the embedding provider from settings.
  */
 export async function recallOperation(
   paths: VaultPaths,
   query: string,
   maxResults = 5,
+  opts: { config?: TaskConfig; embedder?: Embedder } = {},
 ): Promise<{
   results: RecallResult[];
   diagnostics: Array<{ code: string; message: string }>;
 }> {
-  const results = searchWikiLayered(paths, query, maxResults);
+  const results = await searchWikiHybrid(paths, query, maxResults, 0, true, opts);
   const vaultState = inspectVaultFormat(paths);
   return {
     results,

@@ -150,7 +150,9 @@ server.registerTool(
     }
 
     const paths = getPaths();
-    const result = await recallOperation(paths, query, Math.min(max_results ?? 5, 10));
+    const result = await recallOperation(paths, query, Math.min(max_results ?? 5, 10), {
+      config: loadTaskConfig(process.env.WIKI_ROOT || process.cwd()),
+    });
 
     const detailLines = result.diagnostics.map((d) => `⚠️ ${d.code}: ${d.message}`);
     const detailText = detailLines.length > 0 ? `\n\n${detailLines.join("\n")}` : "";
