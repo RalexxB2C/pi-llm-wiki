@@ -1159,6 +1159,86 @@ describe("wiki recall", () => {
     });
   });
 
+  // ── Russian stopwords (issue #7) ──────────────────────
+  describe("russian stopwords", () => {
+    /** Write a hand-built embeddings.json sidecar keyed by page id. */
+    function writeSidecar(
+      paths: ReturnType<typeof getVaultPaths>,
+      vectors: Record<string, number[]>,
+    ): void {
+      const entries: Record<string, unknown> = {};
+      for (const [id, raw] of Object.entries(vectors)) {
+        const vector = normalizeVector(raw);
+        entries[id] = { hash: "h", model: "mock-embed", dim: vector.length, vector, updated: "t" };
+      }
+      writeFileSync(
+        embeddingStorePath(paths),
+        JSON.stringify({ version: "1.0", entries }),
+        "utf-8",
+      );
+    }
+
+    // A Russian question: three filler words plus one content word.
+    const QUERY = "как и почему нужно восстановление";
+    // The page that answers the question.
+    const ANSWER = "concepts/photo-recovery";
+    // A page that only contains the question's grammar, nothing it asks about.
+    const GRAMMAR = "concepts/grammar-notes";
+
+    function seedFillerPages() {
+      createRegistryPage(
+        "photo-recovery",
+        "concept",
+        "Photo Recovery",
+        "Восстановление фотографий после сбоя канала.",
+      );
+      createRegistryPage(
+        "grammar-notes",
+        "concept",
+        "Почему и как",
+        "Как и почему нужно это делать.",
+      );
+      const paths = getVaultPaths(wikiDir);
+      rebuildMetadataLight(paths);
+      return paths;
+    }
+
+    it("ranks the content-word page above a page matching only filler words (lexical)", () => {
+      const paths = seedFillerPages();
+
+      const results = searchWiki(paths, QUERY, 5);
+      expect(results.map((r) => r.id)).toContain(ANSWER);
+      expect(results[0].id).toBe(ANSWER);
+    });
+
+    it("ranks the content-word page above a page matching only filler words (hybrid)", () => {
+      const paths = seedFillerPages();
+      // Equal cosine for both pages, so the lexical (stopword) signal decides.
+      writeSidecar(paths, { [ANSWER]: [1, 0, 0, 0], [GRAMMAR]: [1, 0, 0, 0] });
+      const semantic: SemanticContext = { queryVector: normalizeVector([1, 0, 0, 0]), weight: 0.5 };
+
+      const results = searchWiki(paths, QUERY, 5, 0, semantic);
+      expect(results.map((r) => r.id)).toContain(ANSWER);
+      expect(results[0].id).toBe(ANSWER);
+    });
+
+    it("still matches a query that is only a content noun", () => {
+      // "время" is content, not grammar: a Russian query for it must find its page.
+      createRegistryPage("timeline", "concept", "Сроки", "Время и сроки хранения копий.");
+      createRegistryPage(
+        "grammar-notes",
+        "concept",
+        "Почему и как",
+        "Как и почему нужно это делать.",
+      );
+      const paths = getVaultPaths(wikiDir);
+      rebuildMetadataLight(paths);
+
+      const results = searchWiki(paths, "время", 5);
+      expect(results[0]?.id).toBe("concepts/timeline");
+    });
+  });
+
   // ── Hybrid lexical + semantic ranking (issue #67) ──────
   describe("hybrid lexical + semantic ranking", () => {
     beforeEach(() => __clearQueryEmbeddingCache());
