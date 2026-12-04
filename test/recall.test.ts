@@ -1505,9 +1505,14 @@ describe("wiki recall", () => {
       );
       const { embedder } = makeFixedEmbedder([1, 0, 0, 0], "mock-embed");
 
-      const ids = (await searchWikiHybrid(paths, query, 5, 0, false, { embedder })).map(
-        (r) => r.id,
-      );
+      // Pinned to the pre-#8 blend weight: this fixture asserts the seeding rule, not
+      // the shipped default, and a heavier semantic boost reorders it on its own.
+      const ids = (
+        await searchWikiHybrid(paths, query, 5, 0, false, {
+          embedder,
+          config: { semanticWeight: 0.5 },
+        })
+      ).map((r) => r.id);
 
       expect(ids).toContain(relevant);
       expect(ids).toContain(offTopic);

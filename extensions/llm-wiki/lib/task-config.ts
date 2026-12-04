@@ -70,7 +70,7 @@ export interface TaskConfig {
   /**
    * Weight of the semantic (cosine) signal when blending with lexical score in
    * hybrid recall (issue #67). 0 = pure lexical, 1 = pure semantic boost.
-   * Default 0.5. Only takes effect when embeddings exist AND an embedder is
+   * Default 1. Only takes effect when embeddings exist AND an embedder is
    * configured; otherwise recall stays 100% lexical.
    */
   semanticWeight?: number;

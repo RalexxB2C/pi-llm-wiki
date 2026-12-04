@@ -148,9 +148,9 @@ const SETTINGS: SettingDef[] = [
     label: "Semantic Weight",
     type: "number",
     hint: "0–1 weight for embedding (semantic) recall.",
-    defaultText: "0.5",
-    format: (v) => (v != null ? String(v) : "0.5 (default)"),
-    toEdit: (v) => (v != null ? String(v) : "0.5"),
+    defaultText: "1",
+    format: (v) => (v != null ? String(v) : "1 (default)"),
+    toEdit: (v) => (v != null ? String(v) : "1"),
     parse: (input) => {
       const n = Number(input);
       if (!Number.isFinite(n) || n < 0 || n > 1) return undefined;

@@ -71,12 +71,12 @@ export interface SemanticContext {
 }
 
 /** Default blend weight when none is configured. */
-export const DEFAULT_SEMANTIC_WEIGHT = 0.5;
+export const DEFAULT_SEMANTIC_WEIGHT = 1;
 
 /**
  * Lexical points a perfect (cosine = 1) semantic match is worth at full
- * weight. Chosen so a strong paraphrase match (cosine ≳ 0.84) at the default
- * weight (0.5) clears the auto-injection threshold (minScore = 5) on its own,
+ * weight. Chosen so a strong paraphrase match (cosine ≳ 0.42) at the default
+ * weight (1) clears the auto-injection threshold (minScore = 5) on its own,
  * while weak/incidental similarity stays below it.
  */
 export const SEMANTIC_SCALE = 12;
