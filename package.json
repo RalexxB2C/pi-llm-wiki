@@ -79,6 +79,7 @@
     "release:push": "git push origin main --tags",
     "benchmark:retrieval": "vitest run test/retrieval-benchmark.test.ts --reporter=verbose",
     "benchmark:retrieval:update": "node scripts/update-retrieval-baseline.mjs",
+    "benchmark:recall": "node scripts/recall-benchmark.mjs",
     "docs:sync": "node scripts/sync-docs.js",
     "docs:dev": "astro dev",
     "docs:build": "node scripts/sync-docs.js && astro build"
