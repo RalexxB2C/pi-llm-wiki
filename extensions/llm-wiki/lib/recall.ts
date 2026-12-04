@@ -402,7 +402,8 @@ function chunkPreview(heading: string, content: string): string {
 /**
  * Extract distinctive terms from the top search results for query expansion.
  * Pseudo-relevance feedback: terms from top-matching pages that aren't in
- * the original query become expansion candidates.
+ * the original query become expansion candidates. `scored` must already be
+ * filtered down to pages that genuinely matched the query (issue #6).
  */
 function extractExpansionTerms(
   scored: Scored[],
@@ -470,6 +471,10 @@ export function searchWiki(
 
   const terms = queryTerms(query);
   if (terms.length === 0) return [];
+
+  // Query terms that carry content. `queryTerms` already drops stopword words
+  // but keeps the whole normalized/compact query, which can be all stopwords.
+  const contentTerms = terms.filter((term) => !STOPWORDS.has(term));
 
   // Read this vault's precomputed embedding sidecar (synchronous, offline).
   // Missing/empty sidecar => no semantic signal => pure lexical, by construction.
@@ -572,7 +577,14 @@ export function searchWiki(
   // without external dependencies: if an "Authentication" page mentions
   // JWT, OAuth, and sessions, those terms boost other pages that discuss
   // related concepts.
-  const expansionTerms = extractExpansionTerms(scored, query, paths, 6);
+  //
+  // Only pages that matched a content word may seed it (issue #6). A page
+  // admitted purely on cosine similarity (lexical score 0) has no evidence of
+  // relevance, and neither does one matching only filler words — seeding from
+  // either injects unrelated vocabulary into the top 25. With no qualifying
+  // seed, no expansion happens at all.
+  const seedCandidates = contentTerms.length > 0 ? scored.filter((item) => item.score > 0) : [];
+  const expansionTerms = extractExpansionTerms(seedCandidates, query, paths, 6);
   if (expansionTerms.length > 0) {
     const expTermList = queryTerms(expansionTerms.join(" "));
     // Apply expansion scoring to the top 25 results (cheap re-read)

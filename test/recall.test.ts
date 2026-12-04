@@ -1375,5 +1375,63 @@ describe("wiki recall", () => {
       // ...and the query was embedded exactly ONCE (cached on the 2nd call).
       expect(calls).toHaveLength(1);
     });
+
+    it("expansion never learns from pages found only semantically (issue #6)", async () => {
+      // A Russian query that lexically matches one page. The two "seed" pages
+      // share none of its words — they qualify on cosine alone — and the
+      // off-topic page shares their vocabulary (Docker / Compose / Kubernetes)
+      // but none of the query's. Expansion seeded from those pages lifts the
+      // off-topic page above the page that actually matched.
+      const query = "почему фотографии теряются при отправке";
+      const relevant = createRegistryPage(
+        "photo-note",
+        "concept",
+        "Заметка",
+        "Фотографии теряются при отправке.",
+      );
+      createRegistryPage(
+        "a-seed",
+        "concept",
+        "Запись",
+        "Docker compose и kubernetes cluster для сборки образа.",
+      );
+      createRegistryPage(
+        "b-seed",
+        "concept",
+        "Журнал",
+        "Docker compose и kubernetes cluster в локальной среде.",
+      );
+      const offTopic = createRegistryPage(
+        "z-offtopic",
+        "concept",
+        "Инструкция",
+        "## Docker compose kubernetes cluster\n\nDocker compose kubernetes cluster.\n",
+      );
+
+      const paths = getVaultPaths(wikiDir);
+      rebuildMetadataLight(paths);
+
+      // Seeds sit at cosine 0.4 (eligible, no lexical score); the off-topic page
+      // at 0.3; the matched page is orthogonal to the query vector.
+      writeSidecar(
+        paths,
+        {
+          [relevant]: [0, 1, 0, 0],
+          "concepts/a-seed": [0.4, 0.9, 0, 0],
+          "concepts/b-seed": [0.4, 0.9, 0, 0],
+          [offTopic]: [0.3, 0, 0.95, 0],
+        },
+        "mock-embed",
+      );
+      const { embedder } = makeFixedEmbedder([1, 0, 0, 0], "mock-embed");
+
+      const ids = (await searchWikiHybrid(paths, query, 5, 0, false, { embedder })).map(
+        (r) => r.id,
+      );
+
+      expect(ids).toContain(relevant);
+      expect(ids).toContain(offTopic);
+      expect(ids.indexOf(relevant)).toBeLessThan(ids.indexOf(offTopic));
+    });
   });
 });
