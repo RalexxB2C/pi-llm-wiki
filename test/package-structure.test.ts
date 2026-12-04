@@ -70,20 +70,30 @@ describe("package structure", () => {
     const marketplace = JSON.parse(readFile(join(rootDir, ".claude-plugin", "marketplace.json")));
 
     // Claude Code resolves component paths from the plugin root and
-    // auto-discovers .mcp.json and hooks/hooks.json there; declaring the
-    // defaults again risks registering the hooks twice. No version: the
-    // commit SHA versions the plugin so every push is an update.
+    // auto-discovers hooks/hooks.json there; declaring the defaults again risks
+    // registering the hooks twice. No version: the commit SHA versions the
+    // plugin so every push is an update.
     expect(plugin).not.toHaveProperty("version");
-    expect(plugin).not.toHaveProperty("mcpServers");
     expect(plugin).not.toHaveProperty("hooks");
     expect(existsSync(join(rootDir, ".claude-plugin", ".mcp.json"))).toBe(false);
     expect(existsSync(join(rootDir, ".claude-plugin", "hooks"))).toBe(false);
 
-    const mcp = JSON.parse(readFile(join(rootDir, ".mcp.json")));
-    expect(mcp.mcpServers["llm-wiki"].args).toEqual([
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal Claude Code placeholder
-      "${CLAUDE_PLUGIN_ROOT}/scripts/claude-mcp.mjs",
-    ]);
+    // The MCP registration lives in the plugin manifest only (issue #10): a
+    // project-root .mcp.json is also read by pi's MCP adapter, which has no
+    // CLAUDE_PLUGIN_ROOT and dies with MODULE_NOT_FOUND before the handshake.
+    expect(existsSync(join(rootDir, ".mcp.json"))).toBe(false);
+    expect(pkg.files).not.toContain(".mcp.json");
+    expect(plugin.mcpServers["llm-wiki"]).toEqual({
+      command: "node",
+      args: [
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: literal Claude Code placeholder
+        "${CLAUDE_PLUGIN_ROOT}/scripts/claude-mcp.mjs",
+      ],
+      env: {
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: literal Claude Code placeholder
+        LLM_WIKI_PLUGIN_DATA: "${CLAUDE_PLUGIN_DATA}",
+      },
+    });
 
     const hooks = JSON.parse(readFile(join(rootDir, "hooks", "hooks.json"))).hooks;
     const commands = (event: string) =>
@@ -103,13 +113,7 @@ describe("package structure", () => {
         expect(pkg.files).toContain(script);
       }
     }
-    for (const path of [
-      ".claude-plugin",
-      ".mcp.json",
-      "hooks",
-      "hosts",
-      "scripts/claude-mcp.mjs",
-    ]) {
+    for (const path of [".claude-plugin", "hooks", "hosts", "scripts/claude-mcp.mjs"]) {
       expect(pkg.files).toContain(path);
     }
 

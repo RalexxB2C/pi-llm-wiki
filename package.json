@@ -43,7 +43,6 @@
     "prompts",
     "commands",
     ".claude-plugin",
-    ".mcp.json",
     "hooks",
     "hosts",
     "scripts/migrate-llm-wiki.js",

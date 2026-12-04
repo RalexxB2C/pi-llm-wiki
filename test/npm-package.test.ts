@@ -16,7 +16,6 @@ describe("npm package boundary", () => {
       "dist/package.json",
       ".claude-plugin/plugin.json",
       ".claude-plugin/marketplace.json",
-      ".mcp.json",
       "hooks/hooks.json",
       "dist/mcp/claude-recall.js",
       "scripts/claude-session-start.mjs",
@@ -28,5 +27,7 @@ describe("npm package boundary", () => {
     ]) {
       expect(packed, required).toContain(required);
     }
+    // A project-root .mcp.json would reach pi's MCP adapter as well (issue #10).
+    expect(packed.has(".mcp.json")).toBe(false);
   }, 60_000);
 });

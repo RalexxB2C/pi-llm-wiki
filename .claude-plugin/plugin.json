@@ -4,5 +4,14 @@
   "description": "Self-maintaining LLM wiki (Karpathy pattern): recall, observe, retro, capture sources, ensure pages, lint, and ingest. 15 tools over MCP, automatic per-prompt recall, and raw/meta edit guardrails.",
   "author": { "name": "Zosma AI", "url": "https://github.com/zosmaai" },
   "repository": "https://github.com/RalexxB2C/pi-llm-wiki",
-  "license": "MIT"
+  "license": "MIT",
+  "mcpServers": {
+    "llm-wiki": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/claude-mcp.mjs"],
+      "env": {
+        "LLM_WIKI_PLUGIN_DATA": "${CLAUDE_PLUGIN_DATA}"
+      }
+    }
+  }
 }

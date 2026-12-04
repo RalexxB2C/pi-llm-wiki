@@ -50,8 +50,8 @@ export function pluginRoot() {
 
 /**
  * Persistent data directory. Claude Code exports CLAUDE_PLUGIN_DATA to hooks;
- * the MCP launcher receives it as LLM_WIKI_PLUGIN_DATA through .mcp.json. An
- * unexpanded `${...}` placeholder counts as unset.
+ * the MCP launcher receives it as LLM_WIKI_PLUGIN_DATA from the manifest's
+ * mcpServers entry. An unexpanded `${...}` placeholder counts as unset.
  */
 export function dataDir() {
   const fromEnv =
