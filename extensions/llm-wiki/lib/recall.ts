@@ -205,7 +205,31 @@ function includesTerm(haystack: string, term: string): boolean {
   if (!/\s/.test(haystack)) {
     return compactText(haystack) === termCompact;
   }
+  if (CYRILLIC_WORD_RE.test(termCompact)) {
+    // Russian inflects heavily: compare stems so "профилей" matches "профиль".
+    const stem = stemRussian(termCompact);
+    return haystack.split(/\s+/).some((t) => t === termCompact || stemRussian(t) === stem);
+  }
   return haystack.split(/\s+/).some((t) => t === term || t === termCompact);
+}
+
+const CYRILLIC_WORD_RE = /^\p{Script=Cyrillic}+$/u;
+// Longest first: the first ending that leaves a stem of >= 4 letters is cut;
+// shorter stems let "так" match "такой" and pull small talk into recall.
+const RUSSIAN_ENDINGS =
+  "иями ями ами ого его ому ему ыми ими ией иях ий ый ой ая яя ое ее ые ие ия ии ью ам ям ом ем ах ях ов ев ей ую юю ть ти а я о е ы и у ю ь й".split(
+    " ",
+  );
+
+/** Strips one inflectional ending from a Cyrillic word; other words pass through. */
+export function stemRussian(word: string): string {
+  if (!CYRILLIC_WORD_RE.test(word)) return word;
+  for (const ending of RUSSIAN_ENDINGS) {
+    if (word.endsWith(ending) && word.length - ending.length >= 4) {
+      return word.slice(0, -ending.length);
+    }
+  }
+  return word;
 }
 
 function scoreField(value: unknown, terms: string[], weight: number): number {

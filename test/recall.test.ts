@@ -1371,6 +1371,23 @@ describe("wiki recall", () => {
       expect(hybrid.some((r) => r.id === "concepts/login-page")).toBe(true);
     });
 
+    it("matches Russian word forms by stem", () => {
+      createRegistryPage(
+        "worker-profiles",
+        "concept",
+        "Профили воркера",
+        "Три профиля браузерного воркера.",
+      );
+      const paths = getVaultPaths(wikiDir);
+      rebuildMetadataLight(paths);
+
+      expect(searchWiki(paths, "профилей")[0]?.id).toBe("concepts/worker-profiles");
+      expect(searchWiki(paths, "проф")).toEqual([]);
+      createRegistryPage("misc", "concept", "Такой порядок", "Какие-то заметки.");
+      rebuildMetadataLight(paths);
+      expect(searchWiki(paths, "так")).toEqual([]);
+    });
+
     it("no embeddings sidecar → identical to pure lexical (regression)", () => {
       for (const [id, title] of [
         ["alpha", "Alpha Concept"],
