@@ -7,7 +7,7 @@ import { applyWikilinkGate, buildWikilinkIndex } from "./knowledge-links.js";
 import { appendEvent, rebuildMetadataLight } from "./metadata.js";
 import type { Runtime } from "./runtime.js";
 import { loadTaskConfig, resolveWikilinkValidation } from "./task-config.js";
-import { fmtDate, readJson, resolveVaultPaths, type VaultPaths } from "./utils.js";
+import { fmtDate, readJson, resolveVaultPaths, slugify, type VaultPaths } from "./utils.js";
 import { assertWritableVault, inspectWritableVault } from "./vault-format.js";
 
 // ─── Public API ────────────────────────────────────────
@@ -28,7 +28,9 @@ export interface RetroResult {
  * is still available via wiki_capture_source → wiki_ingest for deep research.
  */
 function insightPath(paths: VaultPaths, slug: string): string {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug === "index" || slug === "log") {
+  // A valid slug is a fixed point of slugify: that admits non-Latin letters and
+  // rejects separators, dots, uppercase, and the reserved index/log names.
+  if (slug !== slugify(slug)) {
     throw new Error(`Invalid insight slug: ${slug}`);
   }
   const directory = resolve(paths.wiki, "sources");

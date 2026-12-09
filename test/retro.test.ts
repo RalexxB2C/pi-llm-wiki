@@ -58,7 +58,7 @@ describe("wiki retro", () => {
     } catch {}
   });
 
-  it.each(["../../../outside", "../../meta/pwn", "with/slash", ".", "Index", "LOG"])(
+  it.each(["../../../outside", "../../meta/pwn", "with/slash", ".", "Index", "LOG", "Правило"])(
     "rejects unsafe slug %s without writing",
     (slug) => {
       const paths = getVaultPaths(wikiDir);
@@ -127,6 +127,13 @@ describe("wiki retro", () => {
     expect(sourcePage).toContain("## Related");
     expect(sourcePage).toContain("_Add links to related pages._");
     expect(sourcePage).not.toContain("[[wikilinks]]");
+  });
+
+  it("accepts a Cyrillic slug produced by slugify", () => {
+    const paths = getVaultPaths(wikiDir);
+    const result = saveInsight(paths, "правило-одной-копии", "Правило одной копии", "Тело.");
+    expect(result.slug).toBe("правило-одной-копии");
+    expect(existsSync(result.sourcePagePath)).toBe(true);
   });
 
   it("should save an insight without a category", async () => {
