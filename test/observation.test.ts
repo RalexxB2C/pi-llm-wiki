@@ -111,6 +111,24 @@ describe("wiki observation", () => {
     expect(content).toContain("relevance: critical");
   });
 
+  it("keeps same-day Cyrillic observations in separate files", () => {
+    const paths = getVaultPaths(vaultDir);
+    const first = saveObservation(paths, {
+      title: "Три профиля воркера",
+      content: "Первое наблюдение.",
+      relevance: "high",
+    });
+    const second = saveObservation(paths, {
+      title: "Правило одной копии",
+      content: "Второе наблюдение.",
+      relevance: "high",
+    });
+
+    expect(first.pagePath).toMatch(/obs-\d{4}-\d{2}-\d{2}-три-профиля-воркера\.md$/);
+    expect(second.pagePath).not.toBe(first.pagePath);
+    expect(readFileSync(first.pagePath, "utf-8")).toContain("Первое наблюдение.");
+  });
+
   it("should make observations searchable via wiki_recall", () => {
     const paths = getVaultPaths(vaultDir);
     saveObservation(paths, {

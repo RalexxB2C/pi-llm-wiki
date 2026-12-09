@@ -5,7 +5,7 @@ import { scheduleReindex } from "./indexing.js";
 import { createKnowledgeDocument, writeKnowledgeDocumentFile } from "./knowledge-document.js";
 import { appendEvent, rebuildMetadataLight } from "./metadata.js";
 import type { Runtime } from "./runtime.js";
-import { fmtDate, resolveVaultPaths, type VaultPaths } from "./utils.js";
+import { fmtDate, resolveVaultPaths, slugify, type VaultPaths } from "./utils.js";
 import { assertWritableVault, inspectWritableVault } from "./vault-format.js";
 
 // ─── Types ─────────────────────────────────────────────
@@ -56,13 +56,9 @@ export function saveObservation(
   const today = fmtDate();
   const timestamp = new Date().toISOString();
 
-  // Generate a slug from title
-  const slugBase = input.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
-  const slug = `obs-${today}-${slugBase}`;
+  // slugify keeps non-Latin letters, so same-day non-English titles don't collide on
+  // `obs-<date>-`; punctuation still becomes a separator ("A/B" -> "a-b") as before.
+  const slug = `obs-${today}-${slugify(input.title.replace(/[^\p{L}\p{N}]+/gu, " "))}`;
 
   const pagePath = join(paths.wiki, "sources", `${slug}.md`);
 
