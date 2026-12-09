@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { searchWikiHybrid } from "../extensions/llm-wiki/lib/recall.js";
+import { AUTO_RECALL_MIN_SCORE, searchWikiHybrid } from "../extensions/llm-wiki/lib/recall.js";
 import { loadTaskConfig } from "../extensions/llm-wiki/lib/task-config.js";
 import { resolveVaultPaths } from "../extensions/llm-wiki/lib/utils.js";
 import {
@@ -121,7 +121,9 @@ describe.skipIf(!projectDir || !queriesFile)("real-vault recall benchmark", () =
         const results =
           mode === "mcp"
             ? await searchWikiHybrid(paths, query.query, 5, 0, true, { config })
-            : await searchWikiHybrid(paths, query.query, 3, 5, false, { config });
+            : await searchWikiHybrid(paths, query.query, 3, AUTO_RECALL_MIN_SCORE, false, {
+                config,
+              });
         observations.push({
           id: query.id,
           lang: query.lang,

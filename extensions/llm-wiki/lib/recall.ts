@@ -74,12 +74,18 @@ export interface SemanticContext {
 export const DEFAULT_SEMANTIC_WEIGHT = 1;
 
 /**
- * Lexical points a perfect (cosine = 1) semantic match is worth at full
- * weight. Chosen so a strong paraphrase match (cosine ≳ 0.42) at the default
- * weight (1) clears the auto-injection threshold (minScore = 5) on its own,
- * while weak/incidental similarity stays below it.
+ * Lexical points a perfect (cosine = 1) semantic match is worth at full weight.
  */
 export const SEMANTIC_SCALE = 12;
+
+/**
+ * Minimum fused score for per-prompt auto-injection (pi and Claude Code).
+ * bge-m3 gives small talk ("привет", "ok thanks") cosine 0.42–0.67 against
+ * unrelated pages, i.e. up to ~8 semantic points; real hits on a 41-page vault
+ * scored 22+. 12 keeps every real top hit and drops that noise, so a page now
+ * needs some lexical support to be auto-injected. Explicit wiki_recall is unaffected.
+ */
+export const AUTO_RECALL_MIN_SCORE = 12;
 
 /**
  * Minimum cosine for a page with NO lexical match to even be considered a

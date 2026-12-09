@@ -4,7 +4,7 @@
  * Mirrors pi's `before_agent_start` auto-recall in extensions/llm-wiki/index.ts:
  * same applicability gate (project vault, or the personal vault when
  * `ambientPersonalVault` allows it), same `autoRecall` opt-out, same search
- * (top 3, minScore 5, primary vault only) and the same formatting, including
+ * (top 3, AUTO_RECALL_MIN_SCORE, primary vault only) and the same formatting, including
  * the links-only mode for large vaults. Returns "" when nothing should be
  * injected.
  */
@@ -12,6 +12,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
+  AUTO_RECALL_MIN_SCORE,
   formatRecallContext,
   searchWikiHybrid,
   shouldUseLinksFirst,
@@ -34,7 +35,9 @@ export async function buildPromptRecall(cwd: string, prompt: string): Promise<st
   const paths = resolveVaultPaths(cwd);
   if (!existsSync(join(paths.dotWiki, "config.json"))) return "";
 
-  const results = await searchWikiHybrid(paths, prompt, 3, 5, false, { config });
+  const results = await searchWikiHybrid(paths, prompt, 3, AUTO_RECALL_MIN_SCORE, false, {
+    config,
+  });
   if (results.length === 0) return "";
 
   const linksOnly = shouldUseLinksFirst(vaultPageCount(paths, false), config);

@@ -14,6 +14,7 @@ import {
 } from "./lib/observation.js";
 import { recoverQmdIndex } from "./lib/qmd-indexing.js";
 import {
+  AUTO_RECALL_MIN_SCORE,
   formatRecallContext,
   registerWikiRecall,
   searchWikiHybrid,
@@ -318,10 +319,10 @@ Then call wiki_bootstrap with the inferred topic and mode to finalize the setup.
       // substring matches (e.g. a Tally page matching on common words).
       // includePersonal=false: personal vault is excluded from auto-injection.
       // Hybrid: blends semantic cosine when embeddings exist (single cached
-      // query embedding); degrades to pure lexical otherwise. minScore=5 still
-      // gates noise — a semantic-only match must be strongly relevant to pass.
+      // query embedding); degrades to pure lexical otherwise. AUTO_RECALL_MIN_SCORE
+      // gates noise: small talk scores up to ~9 on semantic similarity alone.
       runtime.ensureConfig(process.cwd());
-      const results = await searchWikiHybrid(paths, prompt, 3, 5, false, {
+      const results = await searchWikiHybrid(paths, prompt, 3, AUTO_RECALL_MIN_SCORE, false, {
         config: runtime.config,
       });
       if (results.length > 0) {
