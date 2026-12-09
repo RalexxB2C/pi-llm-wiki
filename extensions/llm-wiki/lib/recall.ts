@@ -552,8 +552,11 @@ function pagePreview(content: string): string {
  * Get a preview of the best-matching chunk, or fall back to the page intro.
  * Shows the heading (if any) and the first ~200 chars of content.
  */
+/** Chars of the best chunk kept as preview: enough for a fact list, not just a title echo. */
+const PREVIEW_MAX = 400;
+
 function chunkPreview(heading: string, content: string): string {
-  const trimmed = content.slice(0, 180).replace(/\n/g, " ");
+  const trimmed = content.slice(0, PREVIEW_MAX).replace(/\n/g, " ");
   if (heading) {
     return `#${heading} — ${trimmed}`;
   }
@@ -964,7 +967,7 @@ export async function searchWikiHybrid(
 export const DEFAULT_RECALL_LINKS_THRESHOLD = 50;
 
 /** Max characters of the 1-line snippet shown beside a link in links-first mode. */
-const LINKS_SNIPPET_MAX = 80;
+const LINKS_SNIPPET_MAX = 400;
 
 /** Count the registered pages of a single vault (O(1), no page-body I/O). */
 function registryPageCount(paths: VaultPaths): number {
@@ -1168,7 +1171,8 @@ export function formatRecallContext(
       lines.push(...inlineBlockLines(inl, "  "));
     } else if (r.preview) {
       // Truncate preview to one line
-      const preview = r.preview.length > 120 ? `${r.preview.slice(0, 120)}…` : r.preview;
+      const preview =
+        r.preview.length > PREVIEW_MAX ? `${r.preview.slice(0, PREVIEW_MAX)}…` : r.preview;
       lines.push(`  ${preview}`);
     }
     lines.push("");

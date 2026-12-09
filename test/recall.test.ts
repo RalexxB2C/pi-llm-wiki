@@ -610,8 +610,20 @@ describe("wiki recall", () => {
       expect(out).not.toContain("score ");
     });
 
+    it("small vault keeps ~400 chars of preview so fact lists survive", () => {
+      const facts = `${"факт ".repeat(90)}хвост`;
+      const out = formatRecallContext([{ ...sampleResults()[0], preview: facts }]);
+      expect(out).toContain(`  ${facts.slice(0, 400)}…`);
+      expect(out).not.toContain("хвост");
+    });
+
     it("large vault (linksOnly) renders ranked links: id/title/type/score/snippet, no full preview", () => {
-      const out = formatRecallContext(sampleResults(), { linksOnly: true });
+      // Pad previews past the snippet budget so the tail must be cut off.
+      const padded = sampleResults().map((r) => ({
+        ...r,
+        preview: `${"pad ".repeat(100)}${r.preview}`,
+      }));
+      const out = formatRecallContext(padded, { linksOnly: true });
       expect(out).toContain("## Relevant Wiki Knowledge (links-first)");
       // id, title, type, score for each link.
       expect(out).toContain("1. **[[concepts/rag]]** — *concept* — score 12.5");
@@ -635,8 +647,7 @@ describe("wiki recall", () => {
             id: "concepts/multi",
             title: "Multi",
             type: "concept",
-            preview:
-              "line one\nline two\nline three with lots of extra words to overflow the snippet budget here for sure",
+            preview: `line one\nline two\nline three ${"filler ".repeat(60)}for sure`,
             path: "/tmp/x.md",
             score: 7,
           },
