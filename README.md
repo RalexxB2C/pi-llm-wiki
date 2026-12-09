@@ -286,6 +286,10 @@ By default, query mode is **read-only**. To file a durable answer:
 Answer the question and file the result as an analysis page.
 ```
 
+#### Non-English vaults (e.g. Russian)
+
+Lexical recall keeps Cyrillic and other scripts and ships Russian stopwords, but it has no stemming: "профиль" does not match "профилей". Other word forms are found only through semantic recall, so configure an embedding provider with a multilingual model (e.g. `bge-m3`, see [docs/configuration.md](docs/configuration.md)) and run `wiki_reindex_embeddings`. Page, observation and insight slugs keep non-Latin letters (`obs-2026-11-13-три-профиля-воркера`).
+
 ---
 
 ## Vault Layout
