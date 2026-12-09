@@ -314,9 +314,6 @@ Then call wiki_bootstrap with the inferred topic and mode to finalize the setup.
     // produce noise in unrelated sessions. Users can call wiki_recall
     // explicitly for personal-vault searches.
     if (prompt.trim() && autoRecallEnabled(runtime.config)) {
-      // minScore=5: requires at least a title/heading/alias/trigger match,
-      // or multiple body matches. This eliminates accidental body-only
-      // substring matches (e.g. a Tally page matching on common words).
       // includePersonal=false: personal vault is excluded from auto-injection.
       // Hybrid: blends semantic cosine when embeddings exist (single cached
       // query embedding); degrades to pure lexical otherwise. AUTO_RECALL_MIN_SCORE
