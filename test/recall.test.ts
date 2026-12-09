@@ -1388,6 +1388,34 @@ describe("wiki recall", () => {
       expect(searchWiki(paths, "так")).toEqual([]);
     });
 
+    it("rescues a clear semantic top-1 below minScore, but not an even spread", () => {
+      createRegistryPage(
+        "supervisor-tests",
+        "concept",
+        "Supervisor tests",
+        "Native transport checks.",
+      );
+      createRegistryPage("css-themes", "concept", "Color Palettes", "Light and dark themes.");
+      const paths = getVaultPaths(wikiDir);
+      rebuildMetadataLight(paths);
+      writeSidecar(paths, {
+        "concepts/supervisor-tests": [1, 0, 0, 0],
+        "concepts/css-themes": [0.6, 0.8, 0, 0],
+      });
+
+      // Cosines ~0.99 vs ~0.66: hybrid score ~6 < 12, but the gap is decisive.
+      const clear: SemanticContext = { queryVector: normalizeVector([1, 0.1, 0, 0]), weight: 0.5 };
+      expect(searchWiki(paths, "тесты без браузера", 3, 12, clear).map((r) => r.id)).toEqual([
+        "concepts/supervisor-tests",
+      ]);
+
+      // Equally close to both pages (small talk): nothing is injected.
+      const even: SemanticContext = { queryVector: normalizeVector([0.8, 0.4, 0, 0]), weight: 0.5 };
+      expect(searchWiki(paths, "привет", 3, 12, even)).toEqual([]);
+      // minScore 0 (explicit recall) is unaffected.
+      expect(searchWiki(paths, "привет", 3, 0, even)).toHaveLength(2);
+    });
+
     it("no embeddings sidecar → identical to pure lexical (regression)", () => {
       for (const [id, title] of [
         ["alpha", "Alpha Concept"],

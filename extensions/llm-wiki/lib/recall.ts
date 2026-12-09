@@ -95,6 +95,17 @@ export const AUTO_RECALL_MIN_SCORE = 12;
 export const SEMANTIC_MIN_COSINE = 0.2;
 
 /**
+ * When no page clears a positive `minScore`, the semantic top-1 page is still
+ * returned if its cosine beats the runner-up by at least this margin. Absolute
+ * cosine cannot tell small talk from a paraphrase (bge-m3: noise up to 0.67,
+ * targets 0.55-0.76), but noise is spread evenly over pages: across 4 real
+ * vaults its top1-top2 gap stayed <= 0.051, while Russian paraphrases with no
+ * lexical overlap led by 0.099-0.233. Calibrated on bge-m3; recheck for other
+ * embedding models.
+ */
+export const SEMANTIC_RESCUE_MARGIN = 0.08;
+
+/**
  * Blend a lexical score with a cosine similarity. The lexical score keeps its
  * original absolute scale (so `minScore` semantics survive); the semantic
  * signal is added as a bounded, weighted boost on a comparable scale. With no
@@ -808,7 +819,12 @@ export function searchWiki(
 
   // Re-sort after expansion + semantic scoring
   scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
-  const top = scored.filter((s) => s.score >= minScore).slice(0, maxResults);
+  let top = scored.filter((s) => s.score >= minScore).slice(0, maxResults);
+  if (top.length === 0 && minScore > 0 && semantic) {
+    const [first, second] = [...scored].sort((a, b) => b.semCos - a.semCos);
+    // No runner-up means no spread to measure, so nothing is rescued.
+    if (first && second && first.semCos - second.semCos >= SEMANTIC_RESCUE_MARGIN) top = [first];
+  }
 
   return top.map(({ id, entry, pagePath, score, bestChunkPreview }) => {
     let preview = bestChunkPreview;
