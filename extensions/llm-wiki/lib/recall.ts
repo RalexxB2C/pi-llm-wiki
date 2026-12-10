@@ -95,8 +95,8 @@ export const AUTO_RECALL_MIN_SCORE = 12;
 export const SEMANTIC_MIN_COSINE = 0.2;
 
 /**
- * When no page clears a positive `minScore`, the semantic top-1 page is still
- * returned if its cosine beats the runner-up by at least this margin. Absolute
+ * With a positive `minScore`, the semantic top-1 page is always returned (taking
+ * the last slot if needed) if its cosine beats the runner-up by at least this margin. Absolute
  * cosine cannot tell small talk from a paraphrase (bge-m3: noise up to 0.67,
  * targets 0.55-0.76), but noise is spread evenly over pages: across 4 real
  * vaults its top1-top2 gap stayed <= 0.051, while Russian paraphrases with no
@@ -820,10 +820,19 @@ export function searchWiki(
   // Re-sort after expansion + semantic scoring
   scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   let top = scored.filter((s) => s.score >= minScore).slice(0, maxResults);
-  if (top.length === 0 && minScore > 0 && semantic) {
+  if (minScore > 0 && semantic && maxResults > 0) {
     const [first, second] = [...scored].sort((a, b) => b.semCos - a.semCos);
-    // No runner-up means no spread to measure, so nothing is rescued.
-    if (first && second && first.semCos - second.semCos >= SEMANTIC_RESCUE_MARGIN) top = [first];
+    // No runner-up means no spread to measure, so nothing is rescued. The slot
+    // is reserved even when lexical hits pass: a cross-language page has no
+    // shared words and loses to same-language pages that merely share terms.
+    if (
+      first &&
+      second &&
+      first.semCos - second.semCos >= SEMANTIC_RESCUE_MARGIN &&
+      !top.includes(first)
+    ) {
+      top = [...top.slice(0, maxResults - 1), first];
+    }
   }
 
   return top.map(({ id, entry, pagePath, score, bestChunkPreview }) => {

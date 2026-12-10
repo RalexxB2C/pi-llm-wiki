@@ -1416,6 +1416,26 @@ describe("wiki recall", () => {
       expect(searchWiki(paths, "привет", 3, 0, even)).toHaveLength(2);
     });
 
+    it("keeps a clear semantic top-1 even when lexical hits pass minScore", () => {
+      createRegistryPage("worker-profiles", "concept", "Три профиля", "Ассистент, анализ, ручной.");
+      for (const id of ["worker-a", "worker-b"]) {
+        createRegistryPage(id, "concept", `Browser worker ${id}`, "Browser worker profile notes.");
+      }
+      const paths = getVaultPaths(wikiDir);
+      rebuildMetadataLight(paths);
+      writeSidecar(paths, {
+        "concepts/worker-profiles": [1, 0, 0, 0],
+        "concepts/worker-a": [0.6, 0.8, 0, 0],
+        "concepts/worker-b": [0.6, 0.8, 0, 0],
+      });
+      const clear: SemanticContext = { queryVector: normalizeVector([1, 0.1, 0, 0]), weight: 0.5 };
+
+      // English query shares no words with the Russian page, yet it takes the last slot.
+      const ids = searchWiki(paths, "browser worker profile", 2, 5, clear).map((r) => r.id);
+      expect(ids).toHaveLength(2);
+      expect(ids[1]).toBe("concepts/worker-profiles");
+    });
+
     it("no embeddings sidecar → identical to pure lexical (regression)", () => {
       for (const [id, title] of [
         ["alpha", "Alpha Concept"],
