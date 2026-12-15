@@ -15,7 +15,7 @@ Transforms natural language descriptions into structured `wiki/requirements/` pa
 
 $ARGUMENTS
 
-Read the LLM Wiki skill at `.pi/skills/llm-wiki/SKILL.md` first to understand the wiki conventions, architecture, and page type rules.
+Load the `llm-wiki` skill (its `SKILL.md`) first to understand the wiki conventions, architecture, and page type rules.
 
 ## Steps
 

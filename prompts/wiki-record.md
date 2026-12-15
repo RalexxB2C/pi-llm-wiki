@@ -15,7 +15,7 @@ This is the counterpart to source capture: instead of recording what you *read*,
 
 $ARGUMENTS
 
-Read the LLM Wiki skill at `.pi/skills/llm-wiki/SKILL.md` first to understand the wiki conventions.
+Load the `llm-wiki` skill (its `SKILL.md`) first to understand the wiki conventions.
 
 ## Steps
 
