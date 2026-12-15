@@ -117,6 +117,30 @@ describe("wiki recall", () => {
     expect(searchWiki(paths, "needle", 5)).toEqual([]);
   });
 
+  it("ranks a superseded page below its replacement and marks its preview", () => {
+    createRegistryPage(
+      "sources/old-redirect-budget",
+      "source",
+      "Redirect budget redirect budget",
+      "# Redirect budget\n\nredirect budget redirect budget redirect budget",
+      { status: "superseded", summary: "redirect budget", tags: "[redirect, budget]" },
+    );
+    createRegistryPage(
+      "sources/new-redirect-budget",
+      "source",
+      "Redirect budget",
+      "# Redirect budget\n\nredirect budget",
+    );
+    const paths = getVaultPaths(wikiDir);
+    expect(rebuildMetadata(paths).ok).toBe(true);
+    const results = searchWiki(paths, "redirect budget", 5);
+    expect(results.map((r) => r.id)).toEqual([
+      "sources/new-redirect-budget",
+      "sources/old-redirect-budget",
+    ]);
+    expect(results[1].preview.startsWith("[superseded] ")).toBe(true);
+  });
+
   it("surfaces version diagnostics in Pi recall including no-match responses", async () => {
     const paths = getVaultPaths(wikiDir);
     writeFileSync(

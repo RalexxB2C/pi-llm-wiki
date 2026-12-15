@@ -50,6 +50,8 @@ type Scored = {
   bestChunkPreview: string;
   /** Cosine similarity to the query vector (0 when no semantic context). */
   semCos: number;
+  /** Frontmatter `status: superseded`: kept findable but ranked down and flagged. */
+  superseded: boolean;
 };
 
 // ─── Hybrid (lexical + semantic) ranking ─────────────────
@@ -104,6 +106,9 @@ export const SEMANTIC_MIN_COSINE = 0.2;
  * embedding models.
  */
 export const SEMANTIC_RESCUE_MARGIN = 0.08;
+
+/** Score multiplier for `status: superseded` pages, so their replacements rank first. */
+export const SUPERSEDED_SCORE_FACTOR = 0.3;
 
 /**
  * Blend a lexical score with a cosine similarity. The lexical score keeps its
@@ -764,6 +769,7 @@ export function searchWiki(
         pagePath,
         bestChunkPreview: bestChunkContent ? chunkPreview(bestChunkHeading, bestChunkContent) : "",
         semCos,
+        superseded: frontmatter.status === "superseded",
       });
     }
   }
@@ -817,6 +823,10 @@ export function searchWiki(
     }
   }
 
+  for (const item of scored) {
+    if (item.superseded) item.score *= SUPERSEDED_SCORE_FACTOR;
+  }
+
   // Re-sort after expansion + semantic scoring
   scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   let top = scored.filter((s) => s.score >= minScore).slice(0, maxResults);
@@ -828,6 +838,7 @@ export function searchWiki(
     if (
       first &&
       second &&
+      !first.superseded &&
       first.semCos - second.semCos >= SEMANTIC_RESCUE_MARGIN &&
       !top.includes(first)
     ) {
@@ -835,12 +846,13 @@ export function searchWiki(
     }
   }
 
-  return top.map(({ id, entry, pagePath, score, bestChunkPreview }) => {
+  return top.map(({ id, entry, pagePath, score, bestChunkPreview, superseded }) => {
     let preview = bestChunkPreview;
     if (!preview && existsSync(pagePath)) {
       // Fallback: no chunk matched, show page intro
       preview = pagePreview(readFileSync(pagePath, "utf-8"));
     }
+    if (superseded) preview = `[superseded] ${preview}`;
 
     return {
       id,
